@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Joint Language Modeling for In-the-Wild Speech-Scene Generation — Audio Samples</title>
+<meta name="description" content="Audio samples for speech-scene generation with distinct speech and environment token streams.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body id="top">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4.9a1.4 1.4 0 0 1 2.1-1.2l12 7.1a1.4 1.4 0 0 1 0 2.4l-12 7.1A1.4 1.4 0 0 1 6 19Z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M8 5v14m8-14v14"/></symbol>
+</svg>
+<nav class="topnav"><div class="wrap"><a href="#method">Method</a><a href="#scene">Speech-scene generation</a><a href="#clean">Clean speech generation</a><a href="#consistency">Environment consistency</a></div></nav>
+<main class="wrap">
+
+<header class="titleblock">
+<h1>Joint Language Modeling for In-the-Wild Speech-Scene Generation with Distinct Token Representations</h1>
+<p class="authors">Semin Kim, Ju Yeon Kang, Sunghwan Ahn, Seonuk Kim, and Nam Soo Kim</p>
+<p class="affil">Seoul National University</p>
+<div class="abstract">
+<h2>Abstract</h2>
+<p>Speech-scene generation aims to synthesize intelligible target speech together with diverse environmental sounds as a coherent acoustic scene. Speech and environmental audio differ substantially in their semantic and acoustic characteristics, yet existing approaches model the complete scene with a single mixed acoustic representation, and they usually rely on simulated scenes mixed from independently recorded sources. We propose an LLM-based framework for joint modeling of distinct speech and environment token streams. A source-aware neural audio codec extracts temporally aligned speech and environment tokens from mixed audio, and a pretrained LLM generates both token streams in an interleaved fashion, conditioned on the natural-language scene description and the speech content. Since both streams are extracted directly from mixed recordings, the model can also be adapted to in-the-wild speech scenes without isolated sources.</p>
+</div>
+</header>
+
+<section id="method">
+<h2 class="sectiontitle">Method</h2>
+
+<div class="block">
+<h3>Overall framework</h3>
+<figure class="wide"><img src="assets/fig_model.png" alt="Framework: a pretrained LLM reads the CLAP embedding, scene description and speech content, then generates interleaved speech and environment semantic tokens; a depth Transformer predicts the acoustic tokens of each frame; the acoustic decoder produces speech and environmental audio, which are summed."></figure>
+<div class="text">
+<p>Given the speech content (e.g. <i>“Could I get a latte, please?”</i>) and a scene description (e.g. <i>“A woman orders coffee in a café as rain falls.”</i>), a pretrained LLM (Qwen3-0.6B) generates speech tokens and environment tokens in an interleaved order, s<sub>1</sub>, e<sub>1</sub>, s<sub>2</sub>, e<sub>2</sub>, … . At every frame the environment token is generated with access to the speech token of that frame, and the next speech token sees the preceding environment, so the two streams condition on each other throughout generation.</p>
+<p>The LM head predicts the semantic token of each stream, and a separate depth Transformer for each stream predicts the acoustic tokens of that frame codebook by codebook. The two streams are decoded into a speech waveform and an environment waveform and summed into the final scene.</p>
+</div>
+</div>
+
+<div class="block">
+<h3>Source-aware neural audio codec</h3>
+<figure class="wide"><img src="assets/fig_codec.png" alt="Source-aware codec: semantic and acoustic features of the mixed audio are quantized by separate speech and environment VQ and RVQ modules; a shared decoder converts each stream to speech and environmental audio."></figure>
+<div class="text">
+<p>The codec, built on OmniCodec, converts a mixed speech scene into two temporally aligned token streams. Semantic features from a frozen Qwen3-Omni audio encoder and acoustic features from a convolutional encoder are quantized by separate modules for speech and for environment. Each stream has one semantic token and 16 acoustic tokens per frame at 12.5 Hz, with disjoint codebooks.</p>
+<p>The codec is trained on simulated mixtures, where each stream is supervised with its own isolated source: semantic distillation toward that source and reconstruction of that source by the shared decoder. Once trained, it extracts both streams from any mixed recording, including real-world recordings with no isolated sources.</p>
+</div>
+</div>
+
+<div class="block">
+<h3>Two-stage training</h3>
+<figure class="medium"><img src="assets/fig_training.png" alt="Stage 1: simulated pretraining on randomly mixed speech and environmental audio with template scene descriptions. Stage 2: real-world adaptation on recorded speech scenes with an EMA of the parameters."></figure>
+<div class="text">
+<p><b>Stage 1 — simulated pretraining.</b> Speech from read and in-the-wild corpora is mixed with WavCaps environmental audio. The scene description combines the environment caption with a speaker attribute through 140 templates, e.g. <i>“A man speaks as rain falls on a hard surface.”</i></p>
+<p><b>Stage 2 — real-world adaptation.</b> The model is fine-tuned on AudioSet-Speech recordings, in which speech and environment were captured together. The codec extracts both streams directly from these mixtures, and an exponential moving average of the parameters keeps the adaptation conservative.</p>
+</div>
+</div>
+</section>
+
+<section id="samples">
+<h2 class="sectiontitle">Audio samples</h2>
+<p class="lead">Every system receives the same scene description and speech content. Headphones are recommended.</p>
+<dl class="systems">
+<div><dt>Proposed</dt><dd>Our model after simulated pretraining (Stage 1).</dd></div>
+<div><dt>Proposed-FT</dt><dd>Our model after real-world adaptation (Stage 2).</dd></div>
+<div><dt>ImmersiveTTS</dt><dd>Trained with the official implementation on the same simulated scenes as ours.</dd></div>
+<div><dt>VoiceLDM</dt><dd>Official pretrained checkpoints (VoiceLDM-M; VoiceLDM-S where shown).</dd></div>
+<div><dt>VoiceDiT</dt><dd>Samples from its official demo page (consistency only).</dd></div>
+<div><dt>Ground truth</dt><dd>The original recording.</dd></div>
+</dl>
+
+<article class="task" id="scene">
+<div class="taskhead"><span class="tasknum">1</span><div><h3>Speech-scene generation</h3><p class="taskset">AC-filtered test set (AudioCaps)</p></div></div>
+<p class="taskdesc">The main task. Given a caption of a real recording and its transcript, the system generates the speech and the described environmental sounds together as one scene. The captions come from the AC-filtered set, the speech-containing part of the AudioCaps test set. For our models you can switch between the full scene and the speech and environment streams decoded separately.</p>
+<div class="samples" data-task="scene"></div>
+</article>
+
+<article class="task" id="clean">
+<div class="taskhead"><span class="tasknum">2</span><div><h3>Clean speech generation</h3><p class="taskset">LibriTTS test-clean · LibriSpeech test-other</p></div></div>
+<p class="taskdesc">The scene description asks for speech without environmental sounds, so the system should behave like a text-to-speech model. This checks that joint modeling with the environment stream keeps the ability to generate clean, intelligible speech.</p>
+<div class="samples" data-task="clean"></div>
+</article>
+
+<article class="task" id="consistency">
+<div class="taskhead"><span class="tasknum">3</span><div><h3>Environment consistency during speech</h3><p class="taskset">VoiceDiT demo captions</p></div></div>
+<p class="taskdesc">With a continuous background such as frying or running water, the environment should keep the same level whether or not someone is speaking. Some systems instead turn the background down while speech is active and back up when it ends, an unintended <i>ducking</i> effect.</p>
+<figure class="graph"><img src="assets/fig_consistency.png" alt="Environment loudness relative to non-speech regions, aligned at speech onset (left) and offset (right). ImmersiveTTS drops by about 10 dB after onset; VoiceDiT rises after offset; Proposed and Proposed-FT stay near 0 dB like the ground truth.">
+<figcaption>Environment loudness around speech, relative to the average level where nobody speaks (0 dB). Curves are aligned at speech onset (left) and speech offset (right) and averaged over scenes; shaded bands show the range over three seeds. The environment is separated from each generated scene with the same source separator for every system. ImmersiveTTS drops sharply once speech begins, and VoiceDiT rises after speech ends, i.e. both suppress the background while speaking. Both proposed models stay close to 0 dB, like the ground truth.</figcaption></figure>
+<p class="taskdesc">In the example below, switch to <b>Environment</b> to hear only the separated background. The shaded span on each waveform marks where speech is active.</p>
+<div class="samples" data-task="consistency"></div>
+</article>
+</section>
+
+<footer>Seoul National University · <a href="#top">Back to top ↑</a></footer>
+</main>
+<audio id="audio" preload="none"></audio>
+<script src="data.js"></script>
+<script src="player.js"></script>
+</body></html>
