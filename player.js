@@ -21,8 +21,8 @@ function playerHTML(track, stem, label) {
 }
 function card(task, x, n) {
   const stems = task==='consistency' ? ['mix','env'] : x.tracks.some(t=>t.audio.speech) ? ['mix','speech','env'] : null;
-  const tag = task==='clean' ? (x.split==='test-clean' ? 'LibriTTS test-clean' : 'LibriSpeech test-other') : task==='scene' ? 'AC-filtered' : 'VoiceDiT demo caption';
-  const head = '<div class="cardhead"><span class="tag">'+tag+'</span>'+
+  const tag = task==='scene' ? 'AC-filtered' : task==='consistency' ? 'VoiceDiT demo caption' : '';
+  const head = '<div class="cardhead">'+(tag ? '<span class="tag">'+tag+'</span>' : '')+
     '<dl class="inputs"><div><dt>Scene description</dt><dd>'+esc(x.scene)+'</dd></div><div><dt>Speech content</dt><dd>“'+esc(x.text.replace(/^"|"$/g,''))+'”</dd></div></dl>'+
     (stems ? '<div class="segment" role="group" aria-label="Track">'+stems.map(s=>'<button data-stem="'+s+'" aria-pressed="'+(s==='mix')+'">'+STEM[s]+'</button>').join('')+'</div>'+
       (task==='scene' ? '<span class="note">Speech / Environment: proposed models only (decoded streams)</span>' : '') : '')+'</div>';
